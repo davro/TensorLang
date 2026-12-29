@@ -567,6 +567,10 @@ def sync_gradients(comm, graph, reached, only=None):
     names = sorted(n for n in graph.requires_grad
                    if n in graph.gradients and not graph.keeps_previous_gradient(n, reached)
                    and (only is None or n in only))
+    if comm.world_size > 1 and os.environ.get("TENSORLANG_DDP_NCCL", "") not in ("", "0"):
+        from tensorlang import nccl                 # imported late: this module stays free of CUDA code
+        if nccl.sync_gradients(comm, graph, names):
+            return names
     averaged, any_overflow = average_gradients(
         comm, {n: graph.gradients[n] for n in names}, overflow=graph.overflow_detected)
     graph.gradients.update(averaged)
